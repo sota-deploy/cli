@@ -60,14 +60,28 @@ type Pagination struct {
 
 // Project represents a project returned from the API.
 type Project struct {
-	ID        string    `json:"id"`
-	UserID    string    `json:"user_id"`
-	Name      string    `json:"name"`
-	Slug      string    `json:"slug"`
-	GitURL    *string   `json:"git_url,omitempty"`
-	GitBranch *string   `json:"git_branch,omitempty"`
+	ID        string  `json:"id"`
+	UserID    string  `json:"user_id"`
+	Name      string  `json:"name"`
+	Slug      string  `json:"slug"`
+	GitURL    *string `json:"git_url,omitempty"`
+	GitBranch *string `json:"git_branch,omitempty"`
+	// URL is the project's public URL as the API returns it, e.g.
+	// https://app1.neolab.sota.io for an Enterprise app (which has no
+	// <slug>.sota.io host). Empty with an API from before the field.
+	URL       string    `json:"url,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// PublicURL returns the URL to show for the project: the one the API
+// returned, or https://<slug>.sota.io for an API from before the url field
+// (such an API has no Enterprise apps, so the composed URL is right).
+func (p *Project) PublicURL() string {
+	if p.URL != "" {
+		return p.URL
+	}
+	return "https://" + p.Slug + ".sota.io"
 }
 
 // Deployment represents a deployment returned from the API.
@@ -224,6 +238,23 @@ func (c *Client) CreateProject(name, gitURL, gitBranch string) (*Project, error)
 		return nil, err
 	}
 
+	var project Project
+	if err := c.parseResponse(resp, &project); err != nil {
+		return nil, err
+	}
+	return &project, nil
+}
+
+// GetProject returns one project (GET /v1/projects/{id}).
+func (c *Client) GetProject(projectID string) (*Project, error) {
+	req, err := http.NewRequest("GET", c.baseURL+"/v1/projects/"+projectID, nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := c.do(req)
+	if err != nil {
+		return nil, err
+	}
 	var project Project
 	if err := c.parseResponse(resp, &project); err != nil {
 		return nil, err

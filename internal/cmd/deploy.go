@@ -96,7 +96,7 @@ func runDeploy(cmd *cobra.Command, args []string) error {
 			return fmt.Errorf("saving project config: %w", err)
 		}
 
-		green.Printf("Project '%s' created (%s.sota.io)\n", project.Name, project.Slug)
+		green.Printf("Project '%s' created (%s)\n", project.Name, project.PublicURL())
 		fmt.Println()
 	}
 
@@ -152,8 +152,11 @@ func runDeploy(cmd *cobra.Command, args []string) error {
 	fmt.Println()
 	if deployment.URL != nil {
 		green.Printf("Deployed to https://%s\n", *deployment.URL)
+	} else if project, err := client.GetProject(projCfg.ProjectID); err == nil {
+		// The URL the API returns (an Enterprise app has no <slug>.sota.io).
+		green.Printf("Deployed to %s\n", project.PublicURL())
 	} else {
-		green.Printf("Deployed to https://%s.sota.io\n", projCfg.ProjectSlug)
+		green.Println("Deployed. Run 'sota status' for the URL.")
 	}
 
 	return nil

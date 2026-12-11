@@ -63,7 +63,7 @@ func runProjectsCreate(cmd *cobra.Command, args []string) error {
 	green.Printf("Project '%s' created\n", project.Name)
 	fmt.Printf("  Slug:   %s\n", dim.Sprint(project.Slug))
 	fmt.Printf("  ID:     %s\n", dim.Sprint(project.ID))
-	fmt.Printf("  URL:    https://%s.sota.io\n", project.Slug)
+	fmt.Printf("  URL:    %s\n", project.PublicURL())
 	if project.GitURL != nil && *project.GitURL != "" {
 		branch := ""
 		if project.GitBranch != nil && *project.GitBranch != "" {

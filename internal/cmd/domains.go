@@ -117,6 +117,7 @@ func runDomainsAdd(cmd *cobra.Command, args []string) error {
 		dim := color.New(color.Faint)
 		dim.Println("Add this DNS record at your domain registrar.")
 		dim.Println("Once configured, verification and SSL provisioning happen automatically.")
+		dim.Println("No redeploy needed: the domain serves your app within about a minute of turning active.")
 	}
 
 	return nil

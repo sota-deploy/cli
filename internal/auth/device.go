@@ -22,6 +22,9 @@ type deviceTokenResponse struct {
 	APIKey string `json:"api_key"`
 }
 
+// openURL opens the verification URL; tests replace it.
+var openURL = OpenBrowser
+
 // DeviceLogin performs the device code flow for CLI login.
 // It requests a device code, displays it to the user, opens the browser,
 // and polls until the code is approved or expires.
@@ -52,8 +55,15 @@ func DeviceLogin(apiBaseURL string) (string, error) {
 	fmt.Println()
 	fmt.Print("Waiting for authorization...")
 
-	// 3. Open browser
-	OpenBrowser(dcResp.VerificationURL)
+	// 3. Open the browser, only for an https URL on sota's own hosts (the
+	// URL comes from the network); anything else stays printed above.
+	if BrowserURLAllowed(dcResp.VerificationURL, apiBaseURL) {
+		openURL(dcResp.VerificationURL)
+	} else {
+		fmt.Println()
+		fmt.Println("(Not opening a browser: that URL is not an https address of sota. Check it before you open it.)")
+		fmt.Print("Waiting for authorization...")
+	}
 
 	// 4. Poll for approval
 	interval := dcResp.Interval

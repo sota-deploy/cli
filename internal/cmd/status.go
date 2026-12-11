@@ -36,7 +36,12 @@ func runStatus(cmd *cobra.Command, args []string) error {
 	red := color.New(color.FgRed)
 
 	bold.Printf("Project: %s\n", projCfg.ProjectSlug)
-	dim.Printf("URL: https://%s.sota.io\n", projCfg.ProjectSlug)
+	// The URL comes from the API (an Enterprise app has no <slug>.sota.io).
+	if project, err := client.GetProject(projCfg.ProjectID); err == nil {
+		dim.Printf("URL: %s\n", project.PublicURL())
+	} else {
+		dim.Printf("URL: unavailable (%v)\n", err)
+	}
 	fmt.Println()
 
 	// Get latest deployments

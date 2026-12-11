@@ -3,10 +3,12 @@ package auth
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 
 	"github.com/sota-io/sota-cli/internal/config"
 )
@@ -105,16 +107,53 @@ func GetToken() (token string, method string, err error) {
 	return "", "", fmt.Errorf("not authenticated. Run 'sota login' or 'sota auth set-key <key>'")
 }
 
-// OpenBrowser opens a URL in the default browser.
-func OpenBrowser(url string) {
-	var cmd *exec.Cmd
-	switch runtime.GOOS {
-	case "darwin":
-		cmd = exec.Command("open", url)
-	case "linux":
-		cmd = exec.Command("xdg-open", url)
-	default:
-		return
+// BrowserURLAllowed reports whether the CLI may hand rawURL to the OS to
+// open. The URL comes from the API's answer, and the OS opener (open,
+// xdg-open, rundll32 url.dll) starts whatever handler the scheme names
+// (file:, ms-settings:, a local program), so only https URLs on the API's
+// own host or on its sign-in host (the API host without "api.", for example
+// sota.io for api.sota.io) are opened; anything else is only printed.
+func BrowserURLAllowed(rawURL, apiBaseURL string) bool {
+	u, err := url.Parse(rawURL)
+	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Opaque != "" {
+		return false
 	}
-	cmd.Start()
+	if p := u.Port(); p != "" && p != "443" {
+		return false
+	}
+	api, err := url.Parse(apiBaseURL)
+	if err != nil || api.Hostname() == "" {
+		return false
+	}
+	apiHost := strings.ToLower(api.Hostname())
+	host := strings.ToLower(u.Hostname())
+	return host == apiHost || host == strings.TrimPrefix(apiHost, "api.")
+}
+
+// openCommand is the OS command that opens a URL (nil: unsupported OS).
+func openCommand(goos, rawURL string) *exec.Cmd {
+	switch goos {
+	case "darwin":
+		return exec.Command("open", rawURL)
+	case "linux":
+		return exec.Command("xdg-open", rawURL)
+	case "windows":
+		// Not "cmd /c start": cmd.exe would split the URL at "&".
+		return exec.Command("rundll32", "url.dll,FileProtocolHandler", rawURL)
+	}
+	return nil
+}
+
+// OpenBrowser opens an https URL in the default browser and reports whether
+// it tried; a URL with any other scheme is never handed to the OS.
+func OpenBrowser(rawURL string) bool {
+	u, err := url.Parse(rawURL)
+	if err != nil || u.Scheme != "https" {
+		return false
+	}
+	cmd := openCommand(runtime.GOOS, rawURL)
+	if cmd == nil {
+		return false
+	}
+	return cmd.Start() == nil
 }
